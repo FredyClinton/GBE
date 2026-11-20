@@ -5,7 +5,7 @@
 > `docs/analyse-fonctionnelle/diagrammes/modele-metier-et-cycle-de-vie.drawio`
 > (la copie de `analyse-fonctionnelle/diagrammes/` contient en plus les énumérations de statuts).
 
-Dernière mise à jour : 2026-11-11
+Dernière mise à jour : 2026-11-20
 
 ---
 
@@ -461,6 +461,9 @@ Ce qui a été volontairement laissé de côté, avec sa source et le moment pr�
 - Nouvelles routes `/api/v1/actes` (projet d'acte BCA) et `/api/v1/actes/{id}/visas` (décision du CF).
 - Lot 2d : routes `PATCH /api/v1/actes/{id}/signer` (permission `SIGNER_ACTE`) et `/annuler` (`ENGAGE_DEPENSE`), `GET /api/v1/fournisseurs/moi/actes`, et la boîte `/api/v1/notifications` (badge : interroger `/non-lues/nombre`). Nouveaux champs dans `ActeJuridiqueResponse` (signature, notification, annulation, `reservationStatut`, bénéficiaire). Bénéficiaire du besoin : `beneficiaireId` facultatif en entrée, `beneficiaireId/Code/Libelle` en sortie, `beneficiaire` dans la consultation publique.
 - Offre : le fournisseur ne saisit plus `montantProposeTTC` (ignoré s'il est envoyé). La réponse donne `tauxTva`, `montantTva`, `tauxIr`, `montantIr` et `montantNetAPayer`. Le code d'erreur `MONTANT_TTC_INVALIDE` disparaît.
+- Référentiel (2026-11-20) : les codes de programme perdent le préfixe « 60. » (`60.181` → `181`, V27) et le code d'une action devient son seul numéro (`60.181.2 ` → `2`, V28) ; `code_imputation` des crédits aligné. Écrans et filtres qui comparent ces codes à adapter.
+- CRUD des programmes (2026-11-20) : `POST /api/v1/admin/programmes`, `GET|PUT|DELETE /{id}` (`MANAGE_USERS`), corps `{code, libelleFr, libelleEn, sectionId}` ; exercice recopié de la section ; un programme utilisé ne change que de libellés et ne se supprime pas (400 `PROGRAMME_UTILISE`). Routes de lecture `/api/v1/referentiel/...programmes` inchangées.
+- `GET /api/v1/users/me` : profil courant (même `UserContext` que la connexion). Connexion : 401 `ERR_USER_LOCKED` / `ERR_CREDENTIALS_EXPIRED` pour un compte verrouillé ou un mot de passe expiré.
 
 ---
 
@@ -504,3 +507,5 @@ Ce qui a été volontairement laissé de côté, avec sa source et le moment pr�
 | 2026-11-18 | Permission **`SIGNER_ACTE`** (V25) pour la signature de l'acte, à la place d'`ENGAGE_DEPENSE` : défaut d'ORDONNATEUR et MINISTRE, contrainte CHECK reconstruite, mandats existants et super-admin alignés. L'annulation reste sous `ENGAGE_DEPENSE`. |
 | 2026-11-18 | Drawio aligné sur le lot 2d (deux copies) : `ActeJuridique` (dates de notification et d'annulation, motif ; `signer(o)`, `notifierFournisseur()`, `annuler(motif)` ; `signatureElectronique` retiré, Q6), onglet 2 (`signer()` sous `SIGNER_ACTE`, transitions d'annulation vers `SANS_SUITE_ANNULE`), onglet 5 (`SIGNER_ACTE` dans `Permission` et la matrice, classes `Notification` et `TypeNotification` reliées à `User`). |
 | 2026-11-18 | Q3 : seuils des formes d'acte fixés (**V26**, table `seuils_forme_acte`) sur le TTC : BCA < 5 M, LC < 50 M, marché au-delà. `EchelleFormesActe` : forme minimale par défaut, forme inférieure refusée, forme exigée mais non disponible refusée (`FORME_ACTE_REQUISE_NON_DISPONIBLE`). |
+| 2026-11-19 | Hors module, à signaler au frontend : `GET /api/v1/users/me`, TOTP aligné sur le QR code, 401 typés pour compte verrouillé ou mot de passe expiré. |
+| 2026-11-20 | Référentiel : codes de programme sans « 60. » (V27), code d'action réduit à son numéro (V28), **CRUD des programmes** (`/api/v1/admin/programmes`, programme utilisé non supprimable et figé sauf libellés). Les quatre niveaux Programme → Action → Activité → Tâche sont gérables par l'admin. Prochaine étape : lot 3 (questions de la section 9 du rapport, puis stockage de fichiers). |
