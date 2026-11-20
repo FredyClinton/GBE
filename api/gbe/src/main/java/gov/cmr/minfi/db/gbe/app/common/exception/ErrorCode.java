@@ -92,6 +92,13 @@ public enum ErrorCode {
     RIB_NOT_FOUND("RIB_NOT_FOUND", "RIB introuvable pour ce fournisseur : %s", NOT_FOUND),
     ROLE_EXTERNE_SANS_MANDAT("ROLE_EXTERNE_SANS_MANDAT",
             "Le rôle %s est externe : il ne peut pas porter de mandat", BAD_REQUEST),
+    PROGRAMME_NOT_FOUND("PROGRAMME_NOT_FOUND", "Programme introuvable : %s", NOT_FOUND),
+    PROGRAMME_ALREADY_EXISTS("PROGRAMME_ALREADY_EXISTS", "Un programme de code %s existe déjà pour cet exercice",
+            BAD_REQUEST),
+    PROGRAMME_UTILISE("PROGRAMME_UTILISE",
+            "Le programme %s est utilisé (actions, crédits, besoins ou mandats) : il ne peut être ni supprimé, "
+                    + "ni changer de code ou de section", BAD_REQUEST),
+    SECTION_SANS_EXERCICE("SECTION_SANS_EXERCICE", "La section %s n'est rattachée à aucun exercice", BAD_REQUEST),
     ACTION_A_DES_ACTIVITES("ACTION_A_DES_ACTIVITES",
             "L'action %s contient des activités : supprimez-les ou déplacez-les d'abord", BAD_REQUEST),
     ACTIVITE_NOT_FOUND("ACTIVITE_NOT_FOUND", "Activité introuvable : %s", NOT_FOUND),

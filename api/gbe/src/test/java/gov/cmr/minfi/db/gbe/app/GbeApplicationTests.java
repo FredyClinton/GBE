@@ -351,6 +351,65 @@ class GbeApplicationTests {
     }
 
     @Test
+    void programme_crudParLAdmin_suppressionRefuseeSIlEstUtilise() throws Exception {
+        final String admin = "Bearer " + jwtService.generateAccessToken("admin@gbe.cm");
+        final Map<String, Object> section = jdbcTemplate.queryForMap(
+                "SELECT id, code, exercice_id FROM sections WHERE exercice_id IS NOT NULL ORDER BY id LIMIT 1");
+
+        final String id = champ(mockMvc.perform(post("/api/v1/admin/programmes").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"998\",\"libelleFr\":\"Programme test\",\"sectionId\":\"%s\"}"
+                                .formatted(section.get("id"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("998"))
+                .andExpect(jsonPath("$.sectionId").value(section.get("id")))
+                .andReturn(), "$.id");
+        assertThat(jdbcTemplate.queryForObject("SELECT exercice_id FROM programmes WHERE id = ?", String.class, id))
+                .isEqualTo(section.get("exercice_id"));
+
+        mockMvc.perform(post("/api/v1/admin/programmes").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"998\",\"libelleFr\":\"Doublon\",\"sectionId\":\"%s\"}"
+                                .formatted(section.get("id"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROGRAMME_ALREADY_EXISTS"));
+
+        mockMvc.perform(put("/api/v1/admin/programmes/{id}", id).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"997\",\"libelleFr\":\"Renommé\",\"sectionId\":\"%s\"}"
+                                .formatted(section.get("id"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("997"))
+                .andExpect(jsonPath("$.libelleFr").value("Renommé"));
+
+        // Utilisé par une action : suppression et changement de code refusés, libellés modifiables
+        mockMvc.perform(post("/api/v1/admin/actions").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codeAction\":\"1\",\"libelleFr\":\"Action test\",\"programmeId\":\"%s\",\"sectionId\":\"%s\",\"exerciceId\":\"%s\"}"
+                                .formatted(id, section.get("id"), section.get("exercice_id"))))
+                .andExpect(status().isCreated());
+        mockMvc.perform(delete("/api/v1/admin/programmes/{id}", id).header("Authorization", admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROGRAMME_UTILISE"));
+        mockMvc.perform(put("/api/v1/admin/programmes/{id}", id).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"996\",\"libelleFr\":\"x\",\"sectionId\":\"%s\"}".formatted(section.get("id"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROGRAMME_UTILISE"));
+        mockMvc.perform(put("/api/v1/admin/programmes/{id}", id).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"997\",\"libelleFr\":\"Libellé seul\",\"sectionId\":\"%s\"}".formatted(section.get("id"))))
+                .andExpect(status().isOk());
+
+        // Sans dépendance : suppression acceptée
+        jdbcTemplate.update("DELETE FROM actions WHERE programme_id = ?", id);
+        mockMvc.perform(delete("/api/v1/admin/programmes/{id}", id).header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/admin/programmes/{id}", id).header("Authorization", admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void expressionBesoin_creeeEtPublieeParLOrdonnateur_dansSonPerimetre() throws Exception {
         final Map<String, Object> imputation = jdbcTemplate.queryForMap("""
                 SELECT a.id AS action_id, a.programme_id, a.section_id,

@@ -75,8 +75,11 @@ Each module: `Entity`, `XxxRepository`, `XxxService` interface + `impl/XxxServic
 Read-only services are annotated `@Transactional(readOnly = true)`.
 
 Read-only referentiel endpoints are split across several controllers that all share the prefix `/api/v1/referentiel`
-(e.g. `/sections/{id}/programmes` lives in `ProgrammeController`). Action CRUD is separate, under `/api/v1/admin/actions`;
-same for `/api/v1/admin/activites`, `/api/v1/admin/taches` and `/api/v1/admin/matieres` (all `MANAGE_USERS`).
+(e.g. `/sections/{id}/programmes` lives in `ProgrammeController`). Programme CRUD is separate, under
+`/api/v1/admin/programmes` (`ProgrammeAdminController`: exercice and section code copied from the section, 3-digit code
+unique per exercice; a programme used by actions, activités, tâches, credits, needs or mandates cannot be deleted nor
+change code or section, only its labels, see `ProgrammeRepository.estUtilise`); same for `/api/v1/admin/actions`,
+`/api/v1/admin/activites`, `/api/v1/admin/taches` and `/api/v1/admin/matieres` (all `MANAGE_USERS`).
 
 ### Authorization (two levels)
 

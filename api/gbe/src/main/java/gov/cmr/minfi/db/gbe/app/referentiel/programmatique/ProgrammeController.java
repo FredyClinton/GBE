@@ -16,7 +16,8 @@ import java.util.List;
 
 /**
  * Consultation des programmes et de leurs actions.
- * La gestion (CRUD) des actions est exposée séparément par {@link ActionController}.
+ * La gestion (CRUD) est exposée séparément : programmes par {@link ProgrammeAdminController},
+ * actions par {@link ActionController}.
  */
 @RestController
 @RequestMapping("/api/v1/referentiel")
