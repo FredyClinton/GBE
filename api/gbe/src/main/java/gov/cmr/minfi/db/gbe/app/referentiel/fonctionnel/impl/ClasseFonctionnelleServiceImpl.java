@@ -1,5 +1,10 @@
 package gov.cmr.minfi.db.gbe.app.referentiel.fonctionnel.impl;
 
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
 import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
 import gov.cmr.minfi.db.gbe.app.referentiel.ReferentielMapper;
@@ -12,10 +17,6 @@ import gov.cmr.minfi.db.gbe.app.referentiel.fonctionnel.dto.ClasseFonctionnelleR
 import gov.cmr.minfi.db.gbe.app.referentiel.fonctionnel.dto.ClasseFonctionnelleResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 /**
  * Classification fonctionnelle : code unique dans l'exercice, code de l'exercice recopié de l'exercice (jamais pris
