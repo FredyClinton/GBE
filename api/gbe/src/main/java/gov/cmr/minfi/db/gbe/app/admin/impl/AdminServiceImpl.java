@@ -1,14 +1,22 @@
 package gov.cmr.minfi.db.gbe.app.admin.impl;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.function.Function;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import gov.cmr.minfi.db.gbe.app.admin.AdminService;
-import gov.cmr.minfi.db.gbe.app.identite.fournisseur.FournisseurRepository;
 import gov.cmr.minfi.db.gbe.app.admin.dto.CreateUserRequest;
 import gov.cmr.minfi.db.gbe.app.admin.dto.UserSummaryResponse;
+import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
+import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
 import gov.cmr.minfi.db.gbe.app.identite.agent.Agent;
 import gov.cmr.minfi.db.gbe.app.identite.agent.AgentRepository;
 import gov.cmr.minfi.db.gbe.app.identite.auth.tfa.TwoFactorAuthenticationService;
-import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
-import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
+import gov.cmr.minfi.db.gbe.app.identite.fournisseur.FournisseurRepository;
 import gov.cmr.minfi.db.gbe.app.identite.iam.role.Role;
 import gov.cmr.minfi.db.gbe.app.identite.iam.role.RoleRepository;
 import gov.cmr.minfi.db.gbe.app.identite.iam.role.RoleSysteme;
@@ -16,21 +24,14 @@ import gov.cmr.minfi.db.gbe.app.identite.mandat.Mandat;
 import gov.cmr.minfi.db.gbe.app.identite.mandat.MandatMapper;
 import gov.cmr.minfi.db.gbe.app.identite.mandat.MandatRepository;
 import gov.cmr.minfi.db.gbe.app.identite.mandat.dto.MandatSummary;
+import gov.cmr.minfi.db.gbe.app.identite.user.User;
+import gov.cmr.minfi.db.gbe.app.identite.user.UserRepository;
 import gov.cmr.minfi.db.gbe.app.referentiel.administratif.Section;
 import gov.cmr.minfi.db.gbe.app.referentiel.administratif.SectionRepository;
 import gov.cmr.minfi.db.gbe.app.referentiel.programmatique.Programme;
 import gov.cmr.minfi.db.gbe.app.referentiel.programmatique.ProgrammeRepository;
-import gov.cmr.minfi.db.gbe.app.identite.user.User;
-import gov.cmr.minfi.db.gbe.app.identite.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.function.Function;
 
 @Slf4j
 @RequiredArgsConstructor

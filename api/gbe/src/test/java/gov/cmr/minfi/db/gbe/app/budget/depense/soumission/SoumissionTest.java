@@ -1,22 +1,22 @@
 package gov.cmr.minfi.db.gbe.app.budget.depense.soumission;
 
-import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
-import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
-import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.ExpressionBesoin;
-import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.LigneBesoin;
-import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.StatutExpression;
-import gov.cmr.minfi.db.gbe.app.identite.fournisseur.CoordonneeBancaire;
-import gov.cmr.minfi.db.gbe.app.identite.fournisseur.Fournisseur;
-import gov.cmr.minfi.db.gbe.app.referentiel.matiere.Matiere;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.ExpressionBesoin;
+import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.StatutExpression;
+import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
+import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
+import gov.cmr.minfi.db.gbe.app.identite.fournisseur.CoordonneeBancaire;
+import gov.cmr.minfi.db.gbe.app.identite.fournisseur.Fournisseur;
+import gov.cmr.minfi.db.gbe.app.referentiel.matiere.Matiere;
 
 class SoumissionTest {
 
@@ -62,7 +62,7 @@ class SoumissionTest {
         s.definirOffre(List.of(new OffreLigne(l2, new BigDecimal("1000.40"), "encre noire"),
                 new OffreLigne(l1, new BigDecimal("3500"), null)));
 
-        assertThat(s.getLignes()).extracting(LigneSoumission::getNumeroOrdre).containsExactly(1, 2);
+        assertThat(s.getLignes()).extracting(ligne -> ligne.getNumeroOrdre()).containsExactly(1, 2);
         assertThat(s.getLignes().get(0).getMontantTotalLigneHT()).isEqualByComparingTo("35000.00");
         assertThat(s.getLignes().get(1).getMontantTotalLigneHT()).isEqualByComparingTo("2501.00");
         assertThat(s.getMontantProposeHT()).isEqualByComparingTo("37501.00");

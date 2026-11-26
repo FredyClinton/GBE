@@ -1,11 +1,12 @@
 package gov.cmr.minfi.db.gbe.app.budget.depense.engagement;
 
-import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.ActeJuridiqueResponse;
-import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.LigneSoumission;
-import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.dto.LigneSoumissionResponse;
 import org.mapstruct.InheritConfiguration;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.ActeJuridiqueResponse;
+import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.LigneSoumission;
+import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.dto.LigneSoumissionResponse;
 
 /**
  * Sans {@code uses} : un mapper qui en utilise un autre est généré avec un constructeur {@code @Autowired}.
