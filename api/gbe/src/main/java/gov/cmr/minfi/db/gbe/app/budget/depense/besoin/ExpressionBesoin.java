@@ -1,5 +1,7 @@
 package gov.cmr.minfi.db.gbe.app.budget.depense.besoin;
 
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.TypeActe;
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.ProcedureDepense;
 import gov.cmr.minfi.db.gbe.app.common.audit.BaseEntity;
 import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
 import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
@@ -109,6 +111,11 @@ public class ExpressionBesoin extends BaseEntity {
     @JoinColumn(name = "nature_economique_id", nullable = false,
             foreignKey = @ForeignKey(name = "fk_expression_besoin_nature"))
     private NatureEconomique natureEconomique;
+
+    /** Procédure de dépense choisie (001 BCA, 002 LC, 004 marché) ; facultative, sinon la forme suit les seuils. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "procedure_id", foreignKey = @ForeignKey(name = "fk_expression_besoin_procedure"))
+    private ProcedureDepense procedure;
 
     @OneToMany(mappedBy = "expressionBesoin", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("numeroOrdre ASC")
@@ -232,6 +239,22 @@ public class ExpressionBesoin extends BaseEntity {
     /** Publié et date limite non atteinte : les fournisseurs peuvent consulter et déposer. */
     public boolean isOuverteAuxSoumissions(LocalDateTime maintenant) {
         return statut == StatutExpression.PUBLIEE && isAvantDateLimite(maintenant);
+    }
+
+    /**
+     * Forme d'acte demandée à la création de l'acte : celle de la procédure du besoin (001 BCA, 002 LC, 004 marché) ;
+     * une forme différente envoyée dans la requête est refusée. Sans procédure, la forme de la requête (null : les
+     * seuils décident).
+     */
+    public TypeActe formeActeDemandee(TypeActe formeRequete) {
+        final TypeActe formeProcedure = procedure == null ? null : procedure.getTypeActe();
+        if (formeProcedure == null) {
+            return formeRequete;
+        }
+        if (formeRequete != null && formeRequete != formeProcedure) {
+            throw new BusinessException(ErrorCode.FORME_ACTE_DIFFERENTE_PROCEDURE, formeRequete, formeProcedure);
+        }
+        return formeProcedure;
     }
 
     private boolean isAvantDateLimite(LocalDateTime maintenant) {

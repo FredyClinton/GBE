@@ -80,7 +80,7 @@ class GbeApplicationTests {
 
         final List<String> tagsDeclares = JsonPath.read(json, "$.tags[*].name");
         assertThat(tagsDeclares).startsWith("Authentification", "Mon compte");
-        assertThat(tagsDeclares.stream().filter(t -> t.startsWith("Référentiel · "))).hasSize(7);
+        assertThat(tagsDeclares.stream().filter(t -> t.startsWith("Référentiel · "))).hasSize(9);
 
         final Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(json, "$.paths");
         final List<String> referentielAdmin = List.of("/api/v1/admin/actions", "/api/v1/admin/activites",
@@ -230,7 +230,7 @@ class GbeApplicationTests {
                 WHERE u.email = 'admin@gbe.cm'
                 """, String.class);
         assertThat(permissions).containsExactlyInAnyOrder(
-                Arrays.stream(Permission.values()).map(Enum::name).toArray(String[]::new));
+                Arrays.stream(Permission.values()).map(permission -> permission.name()).toArray(String[]::new));
     }
 
     @Test
@@ -513,10 +513,24 @@ class GbeApplicationTests {
         mockMvc.perform(post("/api/v1/public/besoins").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
 
+        // Procédure de dépense : seules celles qui produisent un acte (001, 002, 004) sont acceptées pour l'instant
+        final String lettreCommande = jdbcTemplate.queryForObject(
+                "SELECT id FROM procedures_depense WHERE code = '002'", String.class);
+        final String autorisation = jdbcTemplate.queryForObject(
+                "SELECT id FROM procedures_depense WHERE code = '003'", String.class);
+        mockMvc.perform(post("/api/v1/besoins").header("Authorization", ordo).contentType(MediaType.APPLICATION_JSON)
+                        .content(corps.replace("\"lignes\"", "\"procedureId\":\"" + autorisation + "\",\"lignes\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROCEDURE_NON_CHOISISSABLE"));
+
         // Brouillon supprimé logiquement : il disparaît mais reste en base
         final String brouillonId = champ(mockMvc.perform(post("/api/v1/besoins").header("Authorization", ordo)
-                        .contentType(MediaType.APPLICATION_JSON).content(corps))
-                .andExpect(status().isCreated()).andReturn(), "$.id");
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corps.replace("\"lignes\"", "\"procedureId\":\"" + lettreCommande + "\",\"lignes\"")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.procedureCode").value("002"))
+                .andExpect(jsonPath("$.procedureLibelle").value("LETTRE COMMANDE"))
+                .andReturn(), "$.id");
         // Un brouillon n'est pas visible du public
         mockMvc.perform(get("/api/v1/public/besoins/{id}", brouillonId)).andExpect(status().isNotFound());
         mockMvc.perform(delete("/api/v1/besoins/{id}", brouillonId).header("Authorization", ordo))
@@ -525,6 +539,21 @@ class GbeApplicationTests {
                 .andExpect(status().isNotFound());
         assertThat(jdbcTemplate.queryForObject("SELECT supprime FROM expressions_besoin WHERE id = ?",
                 Boolean.class, brouillonId)).isTrue();
+        // Une matière utilisée par un besoin ne se supprime pas
+        mockMvc.perform(delete("/api/v1/admin/matieres/{id}", matiereId).header("Authorization", admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MATIERE_UTILISEE"));
+        // V33 : catalogue de départ
+        mockMvc.perform(get("/api/v1/referentiel/matieres").header("Authorization", ordo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.reference == 'FB-001')].libelle")
+                        .value("Papier A4 80 g, rame de 500 feuilles"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM matieres WHERE created_by = 'SYSTEM'",
+                Integer.class)).isEqualTo(39);
+        // Une procédure utilisée (même par un besoin supprimé) ne se supprime pas
+        mockMvc.perform(delete("/api/v1/admin/procedures-depense/{id}", lettreCommande).header("Authorization", admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROCEDURE_UTILISEE"));
     }
 
     /** Fournisseur créé par l'admin avec un RIB ; renvoie [jeton, id du RIB]. */
@@ -539,6 +568,181 @@ class GbeApplicationTests {
                                 """.formatted(niu, email, telephone, rib)))
                 .andExpect(status().isCreated()).andReturn();
         return new String[]{"Bearer " + jwtService.generateAccessToken(email), champ(r, "$.ribs[0].id")};
+    }
+
+    @Test
+    void proceduresDepense_douzeOfficielles_crudParLAdmin() throws Exception {
+        final String admin = "Bearer " + jwtService.generateAccessToken("admin@gbe.cm");
+
+        // V32 : les 12 procédures officielles ; seules 001, 002 et 004 produisent un acte
+        mockMvc.perform(get("/api/v1/referentiel/procedures-depense").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(12))
+                .andExpect(jsonPath("$[0].code").value("001"))
+                .andExpect(jsonPath("$[0].typeActe").value("BON_DE_COMMANDE"))
+                .andExpect(jsonPath("$[?(@.choisissablePourBesoin == true)].code")
+                        .value(org.hamcrest.Matchers.containsInAnyOrder("001", "002", "004")))
+                .andExpect(jsonPath("$[11].libelleFr").value("REGIE D'AVANCE"));
+
+        final String corps = """
+                {"code":"013","libelleFr":"CONVENTION","typeActe":"CONVENTION_BAIL"}
+                """;
+        final String id = champ(mockMvc.perform(post("/api/v1/admin/procedures-depense").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.actif").value(true))
+                .andExpect(jsonPath("$.choisissablePourBesoin").value(true))
+                .andReturn(), "$.id");
+        mockMvc.perform(post("/api/v1/admin/procedures-depense").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROCEDURE_ALREADY_EXISTS"));
+        mockMvc.perform(post("/api/v1/admin/procedures-depense").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"13\",\"libelleFr\":\"X\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/admin/procedures-depense/{id}", id).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(corps.replace("\"CONVENTION\"", "\"CONVENTION DE BAIL\"")
+                                .replace("}", ",\"actif\":false}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.libelleFr").value("CONVENTION DE BAIL"))
+                .andExpect(jsonPath("$.choisissablePourBesoin").value(false));
+        mockMvc.perform(get("/api/v1/referentiel/procedures-depense").param("actives", "true").header("Authorization", admin))
+                .andExpect(jsonPath("$.length()").value(12));
+
+        // Lecture pour tout utilisateur connecté, gestion réservée à MANAGE_USERS
+        final String[] frs = fournisseurAvecRib("M000000000041S", "proc.un@exemple.cm", "000041", "10005000010000000004112");
+        mockMvc.perform(get("/api/v1/referentiel/procedures-depense/{id}", id).header("Authorization", frs[0]))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/procedures-depense/{id}", id).header("Authorization", frs[0]))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/v1/admin/procedures-depense/{id}", id).header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/referentiel/procedures-depense/{id}", id).header("Authorization", admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PROCEDURE_NOT_FOUND"));
+    }
+
+    @Test
+    void classeFonctionnelle_crudParLAdmin_codeUniqueDansLExercice() throws Exception {
+        final String admin = "Bearer " + jwtService.generateAccessToken("admin@gbe.cm");
+        final String exerciceId = jdbcTemplate.queryForObject("SELECT id FROM exercice WHERE annee = 2026", String.class);
+        // V31 : échantillon de classes 2026
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM classe_fonctionnelle WHERE exercice_id = ?",
+                Integer.class, exerciceId)).isEqualTo(17);
+        final String corps = """
+                {"code":" 0160 ","libelleFr":"Services généraux des administrations publiques n.c.a.","libelleEn":"General public services n.e.c.","exerciceId":"%s"}
+                """.formatted(exerciceId);
+
+        final String id = champ(mockMvc.perform(post("/api/v1/admin/classes-fonctionnelles").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("0160"))
+                .andExpect(jsonPath("$.codeExercice").value("60"))
+                .andExpect(jsonPath("$.exerciceId").value(exerciceId))
+                .andReturn(), "$.id");
+        mockMvc.perform(post("/api/v1/admin/classes-fonctionnelles").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CLASSE_FONCTIONNELLE_ALREADY_EXISTS"));
+
+        mockMvc.perform(get("/api/v1/referentiel/exercice/{e}/classes-fonctionnelles", exerciceId).header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == '0112')].libelleFr").value("Affaires financières et fiscales"))
+                .andExpect(jsonPath("$[?(@.code == '0160')]").isNotEmpty());
+        mockMvc.perform(put("/api/v1/admin/classes-fonctionnelles/{id}", id).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(corps.replace("Services généraux", "Autres services généraux")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.libelleFr").value("Autres services généraux des administrations publiques n.c.a."));
+
+        // Lecture pour tout utilisateur connecté, gestion réservée à MANAGE_USERS
+        final String[] frs = fournisseurAvecRib("M000000000031S", "cf.un@exemple.cm", "000031", "10005000010000000003112");
+        mockMvc.perform(get("/api/v1/referentiel/classes-fonctionnelles/{id}", id).header("Authorization", frs[0]))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/classes-fonctionnelles/{id}", id).header("Authorization", frs[0]))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/v1/admin/classes-fonctionnelles/{id}", id).header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/referentiel/classes-fonctionnelles/{id}", id).header("Authorization", admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLASSE_FONCTIONNELLE_NOT_FOUND"));
+    }
+
+    @Test
+    void ribs_crudParLAdminEtParLeFournisseur_limiteASesPropresRib() throws Exception {
+        final String admin = "Bearer " + jwtService.generateAccessToken("admin@gbe.cm");
+        final String[] frs = fournisseurAvecRib("M000000000021S", "rib.un@exemple.cm", "000021", "10005000010000000002112");
+        final String[] autre = fournisseurAvecRib("M000000000022S", "rib.deux@exemple.cm", "000022", "10005000010000000002212");
+        final String fournisseurId = jdbcTemplate.queryForObject(
+                "SELECT fournisseur_id FROM coordonnees_bancaires WHERE id = ?", String.class, frs[1]);
+
+        // Le fournisseur gère ses RIB
+        final String nouveau = champ(mockMvc.perform(post("/api/v1/fournisseurs/moi/ribs").header("Authorization", frs[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005-00001-0000000003A-12\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rib").value("10005000010000000003A12"))
+                .andReturn(), "$.id");
+        mockMvc.perform(post("/api/v1/fournisseurs/moi/ribs").header("Authorization", frs[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005000010000000003A12\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RIB_ALREADY_EXISTS"));
+        mockMvc.perform(put("/api/v1/fournisseurs/moi/ribs/{r}", nouveau).header("Authorization", frs[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"123\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RIB_INVALIDE"));
+        mockMvc.perform(put("/api/v1/fournisseurs/moi/ribs/{r}", nouveau).header("Authorization", frs[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005000010000000004412\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(nouveau))
+                .andExpect(jsonPath("$.rib").value("10005000010000000004412"));
+        mockMvc.perform(get("/api/v1/fournisseurs/moi/ribs").header("Authorization", frs[0]))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(get("/api/v1/fournisseurs/moi/ribs/{r}", nouveau).header("Authorization", frs[0]))
+                .andExpect(status().isOk());
+
+        // ... mais pas ceux d'un autre fournisseur : introuvables
+        mockMvc.perform(get("/api/v1/fournisseurs/moi/ribs/{r}", nouveau).header("Authorization", autre[0]))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RIB_NOT_FOUND"));
+        mockMvc.perform(put("/api/v1/fournisseurs/moi/ribs/{r}", nouveau).header("Authorization", autre[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005000010000000005512\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/v1/fournisseurs/moi/ribs/{r}", nouveau).header("Authorization", autre[0]))
+                .andExpect(status().isNotFound());
+        // ni via l'admin sous le mauvais fournisseur
+        mockMvc.perform(get("/api/v1/admin/fournisseurs/{f}/ribs/{r}", fournisseurId, autre[1]).header("Authorization", admin))
+                .andExpect(status().isNotFound());
+
+        // Rôles : un agent n'a pas d'espace fournisseur, un fournisseur n'accède pas aux routes admin
+        mockMvc.perform(get("/api/v1/fournisseurs/moi/ribs").header("Authorization", admin))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/fournisseurs/{f}/ribs", fournisseurId).header("Authorization", frs[0]))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/v1/admin/fournisseurs/{f}/ribs/{r}", fournisseurId, nouveau).header("Authorization", frs[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005000010000000006612\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/fournisseurs/moi/ribs")).andExpect(status().isForbidden());
+
+        // L'admin lit et corrige
+        mockMvc.perform(get("/api/v1/admin/fournisseurs/{f}/ribs", fournisseurId).header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(put("/api/v1/admin/fournisseurs/{f}/ribs/{r}", fournisseurId, nouveau).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005000010000000002112\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RIB_ALREADY_EXISTS"));
+        mockMvc.perform(put("/api/v1/admin/fournisseurs/{f}/ribs/{r}", fournisseurId, nouveau).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005000010000000007712\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rib").value("10005000010000000007712"));
+
+        // Retrait par le fournisseur
+        mockMvc.perform(delete("/api/v1/fournisseurs/moi/ribs/{r}", nouveau).header("Authorization", frs[0]))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/fournisseurs/moi/ribs").header("Authorization", frs[0]))
+                .andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test
@@ -663,6 +867,13 @@ class GbeApplicationTests {
         final String fournisseurId = jdbcTemplate.queryForObject(
                 "SELECT fournisseur_id FROM soumissions WHERE id = ?", String.class, soumissionId);
         mockMvc.perform(delete("/api/v1/admin/fournisseurs/{f}/ribs/{r}", fournisseurId, frs[1]).header("Authorization", admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RIB_UTILISE"));
+        mockMvc.perform(put("/api/v1/fournisseurs/moi/ribs/{r}", frs[1]).header("Authorization", frs[0])
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rib\":\"10005000019999999999912\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RIB_UTILISE"));
+        mockMvc.perform(delete("/api/v1/fournisseurs/moi/ribs/{r}", frs[1]).header("Authorization", frs[0]))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("RIB_UTILISE"));
 

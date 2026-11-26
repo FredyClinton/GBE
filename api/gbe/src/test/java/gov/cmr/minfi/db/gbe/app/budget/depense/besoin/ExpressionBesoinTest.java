@@ -1,5 +1,7 @@
 package gov.cmr.minfi.db.gbe.app.budget.depense.besoin;
 
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.TypeActe;
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.ProcedureDepense;
 import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
 import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
 import gov.cmr.minfi.db.gbe.app.referentiel.matiere.Matiere;
@@ -211,6 +213,36 @@ class ExpressionBesoinTest {
         void declarerInfructueux_horsEvaluation_refuse() {
             assertErreur(() -> besoin(PUBLIEE).declarerInfructueux(MAINTENANT), ErrorCode.TRANSITION_STATUT_INVALIDE);
             assertErreur(() -> besoin(ATTRIBUEE).declarerInfructueux(MAINTENANT), ErrorCode.TRANSITION_STATUT_INVALIDE);
+        }
+    }
+
+    @Nested
+    @DisplayName("Forme d'acte demandée selon la procédure")
+    class FormeSelonProcedure {
+
+        private ExpressionBesoin avecProcedure(TypeActe type) {
+            return ExpressionBesoin.builder()
+                    .procedure(ProcedureDepense.builder().code("002").typeActe(type).build()).build();
+        }
+
+        @Test
+        void sansProcedure_formeDeLaRequete() {
+            assertThat(ExpressionBesoin.builder().build().formeActeDemandee(null)).isNull();
+            assertThat(ExpressionBesoin.builder().build().formeActeDemandee(TypeActe.LETTRE_COMMANDE))
+                    .isEqualTo(TypeActe.LETTRE_COMMANDE);
+        }
+
+        @Test
+        void avecProcedure_formeDeLaProcedure_memeSansRequete() {
+            assertThat(avecProcedure(TypeActe.LETTRE_COMMANDE).formeActeDemandee(null)).isEqualTo(TypeActe.LETTRE_COMMANDE);
+            assertThat(avecProcedure(TypeActe.LETTRE_COMMANDE).formeActeDemandee(TypeActe.LETTRE_COMMANDE))
+                    .isEqualTo(TypeActe.LETTRE_COMMANDE);
+        }
+
+        @Test
+        void avecProcedure_formeDifferenteDansLaRequete_refusee() {
+            assertErreur(() -> avecProcedure(TypeActe.LETTRE_COMMANDE).formeActeDemandee(TypeActe.BON_DE_COMMANDE),
+                    ErrorCode.FORME_ACTE_DIFFERENTE_PROCEDURE);
         }
     }
 }

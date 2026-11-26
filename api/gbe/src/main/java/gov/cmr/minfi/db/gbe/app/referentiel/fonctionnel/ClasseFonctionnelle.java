@@ -1,39 +1,41 @@
 package gov.cmr.minfi.db.gbe.app.referentiel.fonctionnel;
 
 import gov.cmr.minfi.db.gbe.app.common.audit.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import gov.cmr.minfi.db.gbe.app.referentiel.exercice.Exercice;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+/**
+ * Classe de la classification fonctionnelle (ex. « 0112 » dans l'imputation imprimée).
+ * Code unique dans son exercice ; le code de l'exercice est recopié de l'exercice, comme pour les natures économiques.
+ */
 @Entity
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-@Table(name = "CLASSE_FONCTIONNELLE")
+@Table(name = "classe_fonctionnelle")
 public class ClasseFonctionnelle extends BaseEntity {
 
+    @Column(name = "code", nullable = false, length = 10)
+    private String code;
 
-
-    // 1 caractère — ex: "1", "2"
-    @Column(name = "CODE_CLASSE", nullable = false, length = 1)
-    private String codeClasse;
-
-    // Calculé : codeDivision(2) + codeGroupe(1) + codeClasse(1) = 4 caractères
-    @Column(name = "CODE_COMPLET", nullable = false, unique = true, length = 4)
-    private String codeComplet;
-
-    @Column(name = "LIBELLE_FR", nullable = false)
+    @Column(name = "libelle_fr", nullable = false, columnDefinition = "TEXT")
     private String libelleFr;
 
-    @Column(name = "LIBELLE_EN", nullable = false)
+    @Column(name = "libelle_en", columnDefinition = "TEXT")
     private String libelleEn;
 
+    @Column(name = "code_exercice")
+    private String codeExercice;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "exercice_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_classe_fonctionnelle_exercice"))
+    private Exercice exercice;
 }

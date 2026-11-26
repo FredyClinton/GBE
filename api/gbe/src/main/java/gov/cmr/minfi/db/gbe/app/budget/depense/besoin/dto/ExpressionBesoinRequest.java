@@ -21,5 +21,8 @@ public record ExpressionBesoinRequest(
         @Schema(description = "Chapitre bénéficiaire (« au profit de ») ; par défaut la structure émettrice")
         String beneficiaireId,
         @NotBlank String natureEconomiqueId,
-        @Valid List<LigneBesoinRequest> lignes
+        @Valid List<LigneBesoinRequest> lignes,
+        @Schema(description = "Procédure de dépense (001 Bon de commande, 002 Lettre commande, 004 Marché) ; facultative, " +
+                "elle fixe la forme de l'acte. Les procédures sans acte ne sont pas encore acceptées")
+        String procedureId
 ) {}

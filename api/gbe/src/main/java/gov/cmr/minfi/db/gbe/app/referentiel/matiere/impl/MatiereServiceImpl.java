@@ -70,7 +70,11 @@ public class MatiereServiceImpl implements MatiereService {
     @Override
     @Transactional
     public void deleteMatiere(String matiereId) {
-        matiereRepository.delete(findMatiere(matiereId));
+        final Matiere matiere = findMatiere(matiereId);
+        if (matiereRepository.estUtilisee(matiereId)) {
+            throw new BusinessException(ErrorCode.MATIERE_UTILISEE, matiere.getReference());
+        }
+        matiereRepository.delete(matiere);
         log.info("Matière supprimée : {}", matiereId);
     }
 

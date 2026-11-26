@@ -57,10 +57,11 @@ public class MatiereAdminController {
 
     @Operation(
         summary = "Supprimer une matière",
-        description = "Retire une matière du catalogue."
+        description = "Retire une matière du catalogue, sauf si une expression de besoin l'utilise."
     )
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Matière supprimée"),
+        @ApiResponse(responseCode = "400", description = "Matière utilisée par une expression de besoin (MATIERE_UTILISEE)"),
         @ApiResponse(responseCode = "403", description = "Permission MANAGE_USERS manquante"),
         @ApiResponse(responseCode = "404", description = "Matière introuvable")
     })

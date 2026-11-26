@@ -10,6 +10,7 @@ import gov.cmr.minfi.db.gbe.app.identite.fournisseur.Fournisseur;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.FournisseurMapper;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.FournisseurRepository;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.FournisseurService;
+import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.CoordonneeBancaireResponse;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.CreateFournisseurRequest;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.FournisseurResponse;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.RibRequest;
@@ -127,9 +128,7 @@ public class FournisseurServiceImpl implements FournisseurService {
     @Transactional
     public FournisseurResponse ajouterRib(String fournisseurId, RibRequest request) {
         final Fournisseur fournisseur = findFournisseur(fournisseurId);
-        fournisseur.ajouterRib(ribValide(request.rib()));
-        // Entité gérée : le flush persiste le nouveau RIB (cascade) et lui attribue son id
-        fournisseurRepository.flush();
+        ajouter(fournisseur, request);
         return fournisseurMapper.toResponse(fournisseur);
     }
 
@@ -137,16 +136,96 @@ public class FournisseurServiceImpl implements FournisseurService {
     @Transactional
     public FournisseurResponse retirerRib(String fournisseurId, String coordonneeBancaireId) {
         final Fournisseur fournisseur = findFournisseur(fournisseurId);
-        if (soumissionRepository.existsByCoordonneeBancaireId(coordonneeBancaireId)) {
-            throw new BusinessException(ErrorCode.RIB_UTILISE, coordonneeBancaireId);
-        }
-        fournisseur.retirerRib(coordonneeBancaireId); // orphanRemoval : supprimé au commit
+        retirer(fournisseur, coordonneeBancaireId);
         return fournisseurMapper.toResponse(fournisseur);
+    }
+
+    @Override
+    public List<CoordonneeBancaireResponse> listerRibs(String fournisseurId) {
+        return ribs(findFournisseur(fournisseurId));
+    }
+
+    @Override
+    public CoordonneeBancaireResponse getRib(String fournisseurId, String coordonneeBancaireId) {
+        return fournisseurMapper.toResponse(findFournisseur(fournisseurId).trouverRib(coordonneeBancaireId));
+    }
+
+    @Override
+    @Transactional
+    public CoordonneeBancaireResponse modifierRib(String fournisseurId, String coordonneeBancaireId, RibRequest request) {
+        return modifier(findFournisseur(fournisseurId), coordonneeBancaireId, request);
     }
 
     @Override
     public FournisseurResponse getMonProfil() {
         return fournisseurMapper.toResponse(fournisseurConnecte.exiger());
+    }
+
+    @Override
+    public List<CoordonneeBancaireResponse> listerMesRibs() {
+        return ribs(fournisseurConnecte.exiger());
+    }
+
+    @Override
+    public CoordonneeBancaireResponse getMonRib(String coordonneeBancaireId) {
+        return fournisseurMapper.toResponse(fournisseurConnecte.exiger().trouverRib(coordonneeBancaireId));
+    }
+
+    @Override
+    @Transactional
+    public CoordonneeBancaireResponse ajouterMonRib(RibRequest request) {
+        return fournisseurMapper.toResponse(ajouter(fournisseurConnecte.exiger(), request));
+    }
+
+    @Override
+    @Transactional
+    public CoordonneeBancaireResponse modifierMonRib(String coordonneeBancaireId, RibRequest request) {
+        return modifier(fournisseurConnecte.exiger(), coordonneeBancaireId, request);
+    }
+
+    @Override
+    @Transactional
+    public void retirerMonRib(String coordonneeBancaireId) {
+        retirer(fournisseurConnecte.exiger(), coordonneeBancaireId);
+    }
+
+    // ── Règles communes à l'admin et au fournisseur ──────────────
+
+    private List<CoordonneeBancaireResponse> ribs(Fournisseur fournisseur) {
+        return fournisseur.getCoordonneesBancaires().stream().map(fournisseurMapper::toResponse).toList();
+    }
+
+    private CoordonneeBancaire ajouter(Fournisseur fournisseur, RibRequest request) {
+        final CoordonneeBancaire coordonnee = fournisseur.ajouterRib(ribValide(request.rib()));
+        // Entité gérée : le flush persiste le nouveau RIB (cascade) et lui attribue son id
+        fournisseurRepository.flush();
+        log.info("RIB {} ajouté au fournisseur {}", coordonnee.getId(), fournisseur.getId());
+        return coordonnee;
+    }
+
+    /**
+     * Le RIB doit appartenir au fournisseur (sinon 404, sans révéler qu'il existe ailleurs) et ne pas être utilisé
+     * par une soumission : il entre dans son empreinte et sert au paiement de l'acte.
+     */
+    private CoordonneeBancaireResponse modifier(Fournisseur fournisseur, String coordonneeBancaireId, RibRequest request) {
+        fournisseur.trouverRib(coordonneeBancaireId);
+        verifierNonUtilise(coordonneeBancaireId);
+        final CoordonneeBancaire coordonnee = fournisseur.modifierRib(coordonneeBancaireId, ribValide(request.rib()));
+        log.info("RIB {} du fournisseur {} modifié", coordonneeBancaireId, fournisseur.getId());
+        return fournisseurMapper.toResponse(coordonnee);
+    }
+
+    private void retirer(Fournisseur fournisseur, String coordonneeBancaireId) {
+        fournisseur.trouverRib(coordonneeBancaireId);
+        verifierNonUtilise(coordonneeBancaireId);
+        fournisseur.retirerRib(coordonneeBancaireId); // orphanRemoval : supprimé au commit
+        log.info("RIB {} retiré du fournisseur {}", coordonneeBancaireId, fournisseur.getId());
+    }
+
+    private void verifierNonUtilise(String coordonneeBancaireId) {
+        if (soumissionRepository.existsByCoordonneeBancaireId(coordonneeBancaireId)) {
+            throw new BusinessException(ErrorCode.RIB_UTILISE, coordonneeBancaireId);
+        }
     }
 
     private Fournisseur findFournisseur(String fournisseurId) {

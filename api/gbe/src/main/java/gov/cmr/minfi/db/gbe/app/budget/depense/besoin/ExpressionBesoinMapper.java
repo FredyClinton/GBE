@@ -23,6 +23,9 @@ public interface ExpressionBesoinMapper {
     @Mapping(target = "natureEconomiqueId", source = "natureEconomique.id")
     @Mapping(target = "natureEconomiqueCode", source = "natureEconomique.code")
     @Mapping(target = "natureEconomiqueLibelle", source = "natureEconomique.libelleFr")
+    @Mapping(target = "procedureId", source = "procedure.id")
+    @Mapping(target = "procedureCode", source = "procedure.code")
+    @Mapping(target = "procedureLibelle", source = "procedure.libelleFr")
     ExpressionBesoinResponse toResponse(ExpressionBesoin besoin);
 
     /** Pour les listes : sans les lignes ni les libellés des référentiels (pas de chargement supplémentaire). */
@@ -40,6 +43,9 @@ public interface ExpressionBesoinMapper {
     @Mapping(target = "natureEconomiqueId", source = "natureEconomique.id")
     @Mapping(target = "natureEconomiqueCode", ignore = true)
     @Mapping(target = "natureEconomiqueLibelle", ignore = true)
+    @Mapping(target = "procedureId", source = "procedure.id")
+    @Mapping(target = "procedureCode", ignore = true)
+    @Mapping(target = "procedureLibelle", ignore = true)
     @Mapping(target = "lignes", ignore = true)
     ExpressionBesoinResponse toResume(ExpressionBesoin besoin);
 

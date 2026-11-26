@@ -1,30 +1,11 @@
 package gov.cmr.minfi.db.gbe.app.budget.depense.engagement.impl;
 
-import gov.cmr.minfi.db.gbe.app.budget.credit.CreditBudgetaire;
-import gov.cmr.minfi.db.gbe.app.budget.credit.CreditBudgetaireRepository;
-import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
-import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
-import gov.cmr.minfi.db.gbe.app.common.pagination.PageResponse;
-import gov.cmr.minfi.db.gbe.app.common.pagination.Tris;
-import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.ExpressionBesoin;
-import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.ExpressionBesoinRepository;
-import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.StatutExpression;
-import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.*;
-import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.ActeJuridiqueResponse;
-import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.CreationActeRequest;
-import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.ModificationActeRequest;
-import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.forme.DonneesForme;
-import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.Soumission;
-import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.SoumissionRepository;
-import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.StatutSoumission;
-import gov.cmr.minfi.db.gbe.app.identite.fournisseur.Fournisseur;
-import gov.cmr.minfi.db.gbe.app.identite.fournisseur.FournisseurConnecte;
-import gov.cmr.minfi.db.gbe.app.identite.iam.permission.Permission;
-import gov.cmr.minfi.db.gbe.app.identite.user.User;
-import gov.cmr.minfi.db.gbe.app.identite.mandat.MandatScopeValidator;
-import gov.cmr.minfi.db.gbe.app.identite.mandat.MandatScopeValidator.Perimetre;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.TypeActe;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Set;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -33,10 +14,38 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.Set;
+import gov.cmr.minfi.db.gbe.app.budget.credit.CreditBudgetaire;
+import gov.cmr.minfi.db.gbe.app.budget.credit.CreditBudgetaireRepository;
+import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.ExpressionBesoin;
+import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.ExpressionBesoinRepository;
+import gov.cmr.minfi.db.gbe.app.budget.depense.besoin.StatutExpression;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.ActeAnnuleEvent;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.ActeJuridique;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.ActeJuridiqueFactory;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.ActeJuridiqueMapper;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.ActeJuridiqueRepository;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.ActeJuridiqueService;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.ActeNotifieEvent;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.StatutActe;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.ActeJuridiqueResponse;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.CreationActeRequest;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.dto.ModificationActeRequest;
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.forme.DonneesForme;
+import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.Soumission;
+import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.SoumissionRepository;
+import gov.cmr.minfi.db.gbe.app.budget.depense.soumission.StatutSoumission;
+import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
+import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
+import gov.cmr.minfi.db.gbe.app.common.pagination.PageResponse;
+import gov.cmr.minfi.db.gbe.app.common.pagination.Tris;
+import gov.cmr.minfi.db.gbe.app.identite.fournisseur.Fournisseur;
+import gov.cmr.minfi.db.gbe.app.identite.fournisseur.FournisseurConnecte;
+import gov.cmr.minfi.db.gbe.app.identite.iam.permission.Permission;
+import gov.cmr.minfi.db.gbe.app.identite.mandat.MandatScopeValidator;
+import gov.cmr.minfi.db.gbe.app.identite.mandat.MandatScopeValidator.Perimetre;
+import gov.cmr.minfi.db.gbe.app.identite.user.User;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
@@ -74,7 +83,7 @@ public class ActeJuridiqueServiceImpl implements ActeJuridiqueService {
         final Soumission retenue = soumissionRepository
                 .findByExpressionBesoinIdAndStatut(besoin.getId(), StatutSoumission.RETENUE)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOUMISSION_NOT_FOUND, besoin.getReference()));
-        final ActeJuridique acte = acteFactory.creerActe(besoin, retenue, request.type(),
+        final ActeJuridique acte = acteFactory.creerActe(besoin, retenue, besoin.formeActeDemandee(request.type()),
                 new DonneesForme(request.delaiLivraisonMois(), request.referenceDevis()), LocalDate.now(clock));
         acteRepository.save(acte);
         log.info("Projet d'acte {} créé pour le besoin {} ({} TTC)", acte.getNumero(), besoin.getReference(),

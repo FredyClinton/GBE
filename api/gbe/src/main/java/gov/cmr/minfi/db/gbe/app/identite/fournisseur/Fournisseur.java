@@ -60,6 +60,24 @@ public class Fournisseur extends BaseEntity {
         return coordonnee;
     }
 
+    /** RIB de ce fournisseur ; un RIB d'un autre fournisseur est « introuvable ». */
+    public CoordonneeBancaire trouverRib(String coordonneeBancaireId) {
+        return coordonneesBancaires.stream()
+                .filter(c -> coordonneeBancaireId.equals(c.getId()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.RIB_NOT_FOUND, coordonneeBancaireId));
+    }
+
+    /** Remplace la valeur d'un RIB (déjà normalisée) ; refuse un doublon avec un autre RIB du fournisseur. */
+    public CoordonneeBancaire modifierRib(String coordonneeBancaireId, String rib) {
+        final CoordonneeBancaire coordonnee = trouverRib(coordonneeBancaireId);
+        if (coordonneesBancaires.stream().anyMatch(c -> c != coordonnee && c.getRib().equals(rib))) {
+            throw new BusinessException(ErrorCode.RIB_ALREADY_EXISTS, rib);
+        }
+        coordonnee.setRib(rib);
+        return coordonnee;
+    }
+
     public void retirerRib(String coordonneeBancaireId) {
         final boolean retire = coordonneesBancaires.removeIf(c -> coordonneeBancaireId.equals(c.getId()));
         if (!retire) {

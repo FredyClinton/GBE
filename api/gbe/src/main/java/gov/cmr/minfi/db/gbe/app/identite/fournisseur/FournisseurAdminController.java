@@ -1,5 +1,6 @@
 package gov.cmr.minfi.db.gbe.app.identite.fournisseur;
 
+import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.CoordonneeBancaireResponse;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.CreateFournisseurRequest;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.FournisseurResponse;
 import gov.cmr.minfi.db.gbe.app.identite.fournisseur.dto.RibRequest;
@@ -90,6 +91,50 @@ public class FournisseurAdminController {
             @Parameter(description = "Identifiant du fournisseur", required = true) @PathVariable String fournisseurId,
             @Valid @RequestBody UpdateFournisseurRequest request) {
         return ResponseEntity.ok(fournisseurService.updateFournisseur(fournisseurId, request));
+    }
+
+    @Operation(
+        summary = "Lister les RIB d'un fournisseur",
+        description = "Retourne les RIB du fournisseur, du plus ancien au plus récent."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "RIB du fournisseur"),
+        @ApiResponse(responseCode = "403", description = "Permission MANAGE_USERS manquante"),
+        @ApiResponse(responseCode = "404", description = "Fournisseur introuvable")
+    })
+    @GetMapping("/{fournisseurId}/ribs")
+    public ResponseEntity<List<CoordonneeBancaireResponse>> listerRibs(@Parameter(description = "Identifiant du fournisseur", required = true) @PathVariable String fournisseurId) {
+        return ResponseEntity.ok(fournisseurService.listerRibs(fournisseurId));
+    }
+
+    @Operation(
+        summary = "Consulter un RIB d'un fournisseur",
+        description = "Retourne un RIB, s'il appartient bien à ce fournisseur."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "RIB"),
+        @ApiResponse(responseCode = "403", description = "Permission MANAGE_USERS manquante"),
+        @ApiResponse(responseCode = "404", description = "Fournisseur introuvable, ou RIB introuvable pour ce fournisseur")
+    })
+    @GetMapping("/{fournisseurId}/ribs/{ribId}")
+    public ResponseEntity<CoordonneeBancaireResponse> getRib(@Parameter(description = "Identifiant du fournisseur", required = true) @PathVariable String fournisseurId, @Parameter(description = "Identifiant du RIB (coordonnée bancaire)", required = true) @PathVariable String ribId) {
+        return ResponseEntity.ok(fournisseurService.getRib(fournisseurId, ribId));
+    }
+
+    @Operation(
+        summary = "Modifier un RIB d'un fournisseur",
+        description = "Corrige la valeur d'un RIB (23 caractères, espaces et tirets retirés). " +
+            "Refusé si le RIB est utilisé par une soumission : il entre dans son empreinte et sert au paiement."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "RIB modifié"),
+        @ApiResponse(responseCode = "400", description = "RIB invalide, déjà enregistré pour ce fournisseur, ou utilisé par une soumission (RIB_UTILISE)"),
+        @ApiResponse(responseCode = "403", description = "Permission MANAGE_USERS manquante"),
+        @ApiResponse(responseCode = "404", description = "Fournisseur introuvable, ou RIB introuvable pour ce fournisseur")
+    })
+    @PutMapping("/{fournisseurId}/ribs/{ribId}")
+    public ResponseEntity<CoordonneeBancaireResponse> modifierRib(@Parameter(description = "Identifiant du fournisseur", required = true) @PathVariable String fournisseurId, @Parameter(description = "Identifiant du RIB (coordonnée bancaire)", required = true) @PathVariable String ribId, @Valid @RequestBody RibRequest request) {
+        return ResponseEntity.ok(fournisseurService.modifierRib(fournisseurId, ribId, request));
     }
 
     @Operation(

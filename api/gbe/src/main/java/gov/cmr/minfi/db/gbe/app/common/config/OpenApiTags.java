@@ -22,6 +22,8 @@ public final class OpenApiTags {
     public static final String REF_NATURES_ECONOMIQUES = "Référentiel · Natures économiques";
     public static final String REF_MATIERES = "Référentiel · Matières";
     public static final String REF_TAXES = "Référentiel · Taxes";
+    public static final String REF_PROCEDURES_DEPENSE = "Référentiel · Procédures de dépense";
+    public static final String REF_CLASSES_FONCTIONNELLES = "Référentiel · Classification fonctionnelle";
 
     public static final String BUDGET_CREDITS = "Budget · Crédits budgétaires";
 

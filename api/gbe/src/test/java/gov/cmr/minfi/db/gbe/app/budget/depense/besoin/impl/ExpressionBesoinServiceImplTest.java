@@ -1,5 +1,8 @@
 package gov.cmr.minfi.db.gbe.app.budget.depense.besoin.impl;
 
+import gov.cmr.minfi.db.gbe.app.budget.depense.engagement.TypeActe;
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.ProcedureDepense;
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.ProcedureDepenseRepository;
 import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
 import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
 import gov.cmr.minfi.db.gbe.app.common.reference.ReferenceGenerator;
@@ -63,6 +66,7 @@ class ExpressionBesoinServiceImplTest {
     @Mock private TacheRepository tacheRepository;
     @Mock private ChapitreRepository chapitreRepository;
     @Mock private NatureEconomiqueRepository natureEconomiqueRepository;
+    @Mock private ProcedureDepenseRepository procedureRepository;
     @Mock private MatiereRepository matiereRepository;
     @Mock private SoumissionRepository soumissionRepository;
     @Mock private MandatScopeValidator mandatScopeValidator;
@@ -85,7 +89,7 @@ class ExpressionBesoinServiceImplTest {
 
     private static ExpressionBesoinRequest requete(String chapitreId, String natureId) {
         return new ExpressionBesoinRequest("Fournitures de bureau", DATE_LIMITE, "T", chapitreId, null, natureId,
-                List.of(new LigneBesoinRequest("M", new BigDecimal("10"), "rames")));
+                List.of(new LigneBesoinRequest("M", new BigDecimal("10"), "rames")), null);
     }
 
     private static ErrorCode code(Runnable r) {
@@ -100,7 +104,7 @@ class ExpressionBesoinServiceImplTest {
     @BeforeEach
     void init() {
         service = new ExpressionBesoinServiceImpl(besoinRepository, tacheRepository, chapitreRepository,
-                natureEconomiqueRepository, matiereRepository, soumissionRepository, mandatScopeValidator, referenceGenerator,
+                natureEconomiqueRepository, procedureRepository, matiereRepository, soumissionRepository, mandatScopeValidator, referenceGenerator,
                 besoinMapper, soumissionMapper, HORLOGE);
         when(tacheRepository.findById("T")).thenReturn(Optional.of(tache));
         when(chapitreRepository.findById("C")).thenReturn(Optional.of(chapitre));
@@ -152,12 +156,42 @@ class ExpressionBesoinServiceImplTest {
     }
 
     @Test
+    void creation_avecProcedureProduisantUnActe_rattachee() {
+        final ProcedureDepense lc = ProcedureDepense.builder().id("P2").code("002").libelleFr("LETTRE COMMANDE")
+                .typeActe(TypeActe.LETTRE_COMMANDE).actif(true).build();
+        when(procedureRepository.findById("P2")).thenReturn(Optional.of(lc));
+
+        service.creer(new ExpressionBesoinRequest("Fournitures", DATE_LIMITE, "T", "C", null, "N", List.of(), "P2"));
+
+        final ArgumentCaptor<ExpressionBesoin> captor = ArgumentCaptor.forClass(ExpressionBesoin.class);
+        verify(besoinRepository).save(captor.capture());
+        assertThat(captor.getValue().getProcedure()).isSameAs(lc);
+    }
+
+    @Test
+    void creation_avecProcedureSansActe_ouInactive_refusee() {
+        when(procedureRepository.findById("P7")).thenReturn(Optional.of(
+                ProcedureDepense.builder().id("P7").code("007").libelleFr("MISSION INTERIEUR").actif(true).build()));
+        when(procedureRepository.findById("P1")).thenReturn(Optional.of(
+                ProcedureDepense.builder().id("P1").code("001").typeActe(TypeActe.BON_DE_COMMANDE).actif(false).build()));
+        assertThat(code(() -> service.creer(
+                new ExpressionBesoinRequest("Mission", DATE_LIMITE, "T", "C", null, "N", List.of(), "P7"))))
+                .isEqualTo(ErrorCode.PROCEDURE_NON_CHOISISSABLE);
+        assertThat(code(() -> service.creer(
+                new ExpressionBesoinRequest("Achat", DATE_LIMITE, "T", "C", null, "N", List.of(), "P1"))))
+                .isEqualTo(ErrorCode.PROCEDURE_NON_CHOISISSABLE);
+        assertThat(code(() -> service.creer(
+                new ExpressionBesoinRequest("Achat", DATE_LIMITE, "T", "C", null, "N", List.of(), "inconnue"))))
+                .isEqualTo(ErrorCode.PROCEDURE_NOT_FOUND);
+    }
+
+    @Test
     void creation_beneficiaireDistinct_dUneAutreSection_accepte() {
-        final Chapitre minfi = Chapitre.builder().id("B1").codeComplet("2011000020").section(autreSection)
+        final Chapitre minfi = Chapitre.builder().id("B1").codeComplet("11000020").section(autreSection)
                 .exercice(exercice).build();
         when(chapitreRepository.findById("B1")).thenReturn(Optional.of(minfi));
 
-        service.creer(new ExpressionBesoinRequest("Fournitures", DATE_LIMITE, "T", "C", "B1", "N", List.of()));
+        service.creer(new ExpressionBesoinRequest("Fournitures", DATE_LIMITE, "T", "C", "B1", "N", List.of(), null));
 
         final ArgumentCaptor<ExpressionBesoin> captor = ArgumentCaptor.forClass(ExpressionBesoin.class);
         verify(besoinRepository).save(captor.capture());
@@ -168,9 +202,9 @@ class ExpressionBesoinServiceImplTest {
     @Test
     void creation_beneficiaireDUnAutreExercice_refuse() {
         when(chapitreRepository.findById("B2")).thenReturn(Optional.of(
-                Chapitre.builder().id("B2").codeComplet("2011000020").exercice(autreExercice).build()));
+                Chapitre.builder().id("B2").codeComplet("11000020").exercice(autreExercice).build()));
         assertThat(code(() -> service.creer(
-                new ExpressionBesoinRequest("Fournitures", DATE_LIMITE, "T", "C", "B2", "N", List.of()))))
+                new ExpressionBesoinRequest("Fournitures", DATE_LIMITE, "T", "C", "B2", "N", List.of(), null))))
                 .isEqualTo(ErrorCode.BESOIN_BENEFICIAIRE_HORS_EXERCICE);
     }
 
@@ -190,7 +224,7 @@ class ExpressionBesoinServiceImplTest {
         when(besoinRepository.findById("B")).thenReturn(Optional.of(publie));
 
         final ExpressionBesoinRequest sansLigne =
-                new ExpressionBesoinRequest("Fournitures", DATE_LIMITE, "T", "C", null, "N", List.of());
+                new ExpressionBesoinRequest("Fournitures", DATE_LIMITE, "T", "C", null, "N", List.of(), null);
         assertThat(code(() -> service.modifier("B", sansLigne))).isEqualTo(ErrorCode.BESOIN_SANS_LIGNE);
     }
 

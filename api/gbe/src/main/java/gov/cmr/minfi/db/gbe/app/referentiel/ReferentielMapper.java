@@ -1,5 +1,9 @@
 package gov.cmr.minfi.db.gbe.app.referentiel;
 
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.ProcedureDepense;
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.dto.ProcedureDepenseResponse;
+import gov.cmr.minfi.db.gbe.app.referentiel.fonctionnel.ClasseFonctionnelle;
+import gov.cmr.minfi.db.gbe.app.referentiel.fonctionnel.dto.ClasseFonctionnelleResponse;
 import gov.cmr.minfi.db.gbe.app.referentiel.administratif.Chapitre;
 import gov.cmr.minfi.db.gbe.app.referentiel.administratif.Section;
 import gov.cmr.minfi.db.gbe.app.referentiel.administratif.dto.ChapitreResponse;
@@ -38,6 +42,12 @@ public interface ReferentielMapper {
     ChapitreResponse toChapitreResponse(Chapitre chapitre);
 
     MatiereResponse toMatiereResponse(Matiere matiere);
+
+    @Mapping(target = "choisissablePourBesoin", expression = "java(procedure.estChoisissablePourBesoin())")
+    ProcedureDepenseResponse toProcedureDepenseResponse(ProcedureDepense procedure);
+
+    @Mapping(target = "exerciceId", source = "exercice.id")
+    ClasseFonctionnelleResponse toClasseFonctionnelleResponse(ClasseFonctionnelle classeFonctionnelle);
 
     @Mapping(target = "actionId", source = "action.id")
     @Mapping(target = "actionCode", source = "action.codeAction")

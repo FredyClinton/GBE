@@ -1,5 +1,7 @@
 package gov.cmr.minfi.db.gbe.app.budget.depense.besoin.impl;
 
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.ProcedureDepense;
+import gov.cmr.minfi.db.gbe.app.referentiel.procedure.ProcedureDepenseRepository;
 import gov.cmr.minfi.db.gbe.app.common.exception.BusinessException;
 import gov.cmr.minfi.db.gbe.app.common.exception.ErrorCode;
 import gov.cmr.minfi.db.gbe.app.common.pagination.PageResponse;
@@ -60,6 +62,7 @@ public class ExpressionBesoinServiceImpl implements ExpressionBesoinService {
     private final TacheRepository tacheRepository;
     private final ChapitreRepository chapitreRepository;
     private final NatureEconomiqueRepository natureEconomiqueRepository;
+    private final ProcedureDepenseRepository procedureRepository;
     private final MatiereRepository matiereRepository;
     private final SoumissionRepository soumissionRepository;
     private final MandatScopeValidator mandatScopeValidator;
@@ -229,6 +232,7 @@ public class ExpressionBesoinServiceImpl implements ExpressionBesoinService {
         besoin.setChapitre(chapitre);
         besoin.setBeneficiaire(beneficiaire);
         besoin.setNatureEconomique(nature);
+        besoin.setProcedure(procedure(request));
 
         if (request.lignes() != null) {
             for (LigneBesoinRequest ligne : request.lignes()) {
@@ -237,6 +241,22 @@ public class ExpressionBesoinServiceImpl implements ExpressionBesoinService {
                 besoin.ajouterLigne(matiere, ligne.quantiteDemandee(), ligne.specifications());
             }
         }
+    }
+
+    /**
+     * Procédure de dépense (facultative) : pour l'instant, seulement une procédure active qui produit un acte
+     * (001 BCA, 002 LC, 004 marché) ; les circuits sans mise en concurrence viendront plus tard.
+     */
+    private ProcedureDepense procedure(ExpressionBesoinRequest request) {
+        if (request.procedureId() == null || request.procedureId().isBlank()) {
+            return null;
+        }
+        final ProcedureDepense procedure = procedureRepository.findById(request.procedureId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.PROCEDURE_NOT_FOUND, request.procedureId()));
+        if (!procedure.estChoisissablePourBesoin()) {
+            throw new BusinessException(ErrorCode.PROCEDURE_NON_CHOISISSABLE, procedure.getCode());
+        }
+        return procedure;
     }
 
     /**

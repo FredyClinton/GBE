@@ -34,5 +34,8 @@ public record ExpressionBesoinResponse(
         String natureEconomiqueId,
         String natureEconomiqueCode,
         String natureEconomiqueLibelle,
+        String procedureId,
+        String procedureCode,
+        String procedureLibelle,
         List<LigneBesoinResponse> lignes
 ) {}

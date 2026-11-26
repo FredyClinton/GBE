@@ -51,6 +51,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
                 @Tag(name = OpenApiTags.REF_NATURES_ECONOMIQUES, description = "Natures économiques de la dépense."),
                 @Tag(name = OpenApiTags.REF_MATIERES, description = "Catalogue des matières (biens et services). Consultation sous `/referentiel/matieres`, gestion sous `/admin/matieres` ."),
                 @Tag(name = OpenApiTags.REF_TAXES, description = "Taux de TVA et d'IR appliqués par le serveur aux offres et aux actes. Consultation sous `/referentiel/taxes`, modification sous `/admin/taxes."),
+                @Tag(name = OpenApiTags.REF_CLASSES_FONCTIONNELLES, description = "Classification fonctionnelle (code, libellés, exercice). Consultation sous `/referentiel/classes-fonctionnelles`, gestion sous `/admin/classes-fonctionnelles` ."),
+                @Tag(name = OpenApiTags.REF_PROCEDURES_DEPENSE, description = "Procédures (types) de dépense : 001 Bon de commande, 002 Lettre commande, 004 Marché… Consultation sous `/referentiel/procedures-depense`, gestion sous `/admin/procedures-depense` ."),
                 @Tag(name = OpenApiTags.BUDGET_CREDITS, description = "Lignes de crédit (AE/CP) : inscription, consultation dans le périmètre du mandat, révision et changements de statut."),
                 @Tag(name = OpenApiTags.DEPENSE_BESOINS, description = "Expression, publication et suivi des besoins par l'ordonnateur (UC01), dans le périmètre de ses mandats."),
                 @Tag(name = OpenApiTags.DEPENSE_BESOINS_OUVERTS, description = "Consultation sans compte des besoins ouverts aux soumissions (UC02)."),
